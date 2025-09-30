@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Textarea } from "@/components/ui/textarea"
 import { ScrollArea } from "@/components/ui/scroll-area"
-import { Play, LogOut, User, Send, MessageSquare, Youtube, Loader2, Crown } from 'lucide-react'
+import { Play, LogOut, User, Send, MessageSquare, Youtube, Loader2, Crown, Download } from 'lucide-react'
 import Link from "next/link"
 import { useRouter } from 'next/navigation'
 
@@ -221,13 +221,68 @@ export default function DashboardPage() {
     router.push('/?section=pricing')
   }
 
+  const downloadTranscript = () => {
+    if (!transcript) return
+    
+    // Format transcript for download
+    let content = `YouTube Transcript\n`
+    content += `Generated on: ${new Date().toLocaleString()}\n`
+    content += `User: ${user.username}\n\n`
+    content += `===========================================\n\n`
+    
+    transcript.forEach((item, index) => {
+      if (item.start) {
+        const minutes = Math.floor(item.start / 60)
+        const seconds = (item.start % 60).toFixed(0).padStart(2, '0')
+        content += `[${minutes}:${seconds}] ${item.text}\n\n`
+      } else {
+        content += `${item.text}\n\n`
+      }
+    })
+    
+    // Create and download file
+    const blob = new Blob([content], { type: 'text/plain' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `transcript-${new Date().toISOString().split('T')[0]}.txt`
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+    URL.revokeObjectURL(url)
+  }
+
+  const downloadTranscriptJSON = () => {
+    if (!transcript) return
+    
+    const data = {
+      transcript,
+      metadata: {
+        generatedAt: new Date().toISOString(),
+        user: user.username,
+        totalItems: transcript.length,
+        format: 'JSON'
+      }
+    }
+    
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `transcript-${new Date().toISOString().split('T')[0]}.json`
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+    URL.revokeObjectURL(url)
+  }
+
   const startChat = () => {
     setShowChat(true)
     setMessages([
       {
         id: '1',
         role: 'assistant',
-        content: 'Hello! I\'m ready to help you analyze this transcript. You can ask me questions about the content, request summaries, key points, or any specific information from the video.',
+        content: '🤖 Hello! / नमस्ते!\n\n✨ I\'m your YouTube Transcript AI Assistant! I can help you:\n\n🔍 **English:**\n• Summarize the video\n• Find key points\n• Answer questions about content\n• Explain concepts\n\n🇮🇳 **हिंदी:**\n• वीडियो का सारांश\n• मुख्य बिंदु बताना\n• सामग्री के बारे में सवालों के जवाब\n• concepts की व्याख्या\n\n💬 Just type your question in Hindi or English!',
         timestamp: new Date()
       }
     ])
@@ -249,6 +304,9 @@ export default function DashboardPage() {
     setIsChatLoading(true)
 
     try {
+      console.log('Sending message to API:', chatInput)
+      console.log('Transcript length:', transcript?.length)
+
       const response = await fetch('/api/chat', {
         method: 'POST',
         headers: {
@@ -260,10 +318,16 @@ export default function DashboardPage() {
         }),
       })
 
+      console.log('API Response status:', response.status)
       const data = await response.json()
+      console.log('API Response data:', data)
 
       if (!response.ok) {
-        throw new Error(data.error || 'Failed to get AI response')
+        throw new Error(data.error || `API Error: ${response.status}`)
+      }
+
+      if (!data.response || data.response.trim().length === 0) {
+        throw new Error('Empty response from AI')
       }
 
       const assistantMessage: Message = {
@@ -277,10 +341,24 @@ export default function DashboardPage() {
       setMessages(finalMessages)
       saveMessageToCollection(finalMessages)
     } catch (err: any) {
+      console.error('Chat error details:', err)
+      
+      let errorContent = '❌ क्षमा करें, कुछ त्रुटि हुई है। / Sorry, there was an error.'
+      
+      if (err.message?.includes('API_KEY')) {
+        errorContent = '🔑 API key की समस्या है। / API key issue detected.'
+      } else if (err.message?.includes('quota')) {
+        errorContent = '⏰ API limit पहुंच गई है। बाद में कोशिश करें। / API limit reached. Please try later.'
+      } else if (err.message?.includes('SAFETY')) {
+        errorContent = '🛡️ कृपया अपना सवाल दूसरे शब्दों में पूछें। / Please rephrase your question.'
+      } else if (err.message?.includes('Empty response')) {
+        errorContent = '📭 AI से कोई जवाब नहीं मिला। फिर कोशिश करें। / No response from AI. Please try again.'
+      }
+      
       const errorMessage: Message = {
         id: (Date.now() + 1).toString(),
         role: 'assistant',
-        content: 'Sorry, I encountered an error processing your request. Please try again.',
+        content: errorContent + `\n\nDebug: ${err.message}`,
         timestamp: new Date()
       }
       const finalMessages = [...newMessages, errorMessage]
@@ -327,28 +405,33 @@ export default function DashboardPage() {
     <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100">
       <header className="bg-white shadow-sm">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between items-center py-6">
+          <div className="flex justify-between items-center py-4 sm:py-6">
             <Link href="/" className="flex items-center">
-              <Play className="w-8 h-8 text-blue-600 mr-2" />
-              <h1 className="text-2xl font-bold text-gray-900">YouTube Transcript Analyzer</h1>
+              <Play className="w-6 h-6 sm:w-8 sm:h-8 text-blue-600 mr-2" />
+              <h1 className="text-lg sm:text-2xl font-bold text-gray-900 leading-tight">
+                <span className="hidden sm:inline">YouTube Transcript Analyzer</span>
+                <span className="sm:hidden">YT Analyzer</span>
+              </h1>
             </Link>
-            <div className="flex items-center space-x-4">
+            <div className="flex items-center space-x-2 sm:space-x-4">
               <Button 
                 variant="outline" 
                 onClick={() => setShowCollections(!showCollections)}
-                className="hidden md:flex"
+                className="hidden md:flex text-sm"
+                size="sm"
               >
                 My Collections ({collections.length})
               </Button>
-              <div className="flex items-center space-x-2">
-                <User className="w-5 h-5 text-gray-600" />
-                <span className="text-gray-700">{user.username}</span>
-                <Badge className={`${getPlanBadgeColor(user.plan || 'free')} text-white`}>
-                  {user.plan === 'enterprise' && <Crown className="w-3 h-3 mr-1" />}
+              <div className="flex items-center space-x-1 sm:space-x-2">
+                <User className="w-4 h-4 sm:w-5 sm:h-5 text-gray-600" />
+                <span className="text-sm sm:text-base text-gray-700 max-w-20 sm:max-w-none truncate">{user.username}</span>
+                <Badge className={`${getPlanBadgeColor(user.plan || 'free')} text-white text-xs`}>
+                  {user.plan === 'enterprise' && <Crown className="w-2 h-2 sm:w-3 sm:h-3 mr-1" />}
                   {(user.plan || 'free').toUpperCase()}
                 </Badge>
-                <Badge variant={canUseService() ? "default" : "destructive"}>
-                  {getAttemptsDisplay()} attempts
+                <Badge variant={canUseService() ? "default" : "destructive"} className="text-xs">
+                  <span className="hidden sm:inline">{getAttemptsDisplay()} attempts</span>
+                  <span className="sm:hidden">{getAttemptsDisplay()}</span>
                 </Badge>
               </div>
               <Button variant="outline" onClick={handleLogout}>
@@ -360,13 +443,13 @@ export default function DashboardPage() {
         </div>
       </header>
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
         {showCollections ? (
           /* Collections View */
           <div className="space-y-6">
-            <div className="flex items-center justify-between">
-              <h2 className="text-2xl font-bold text-gray-900">My Collections</h2>
-              <Button variant="outline" onClick={() => setShowCollections(false)}>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <h2 className="text-xl sm:text-2xl font-bold text-gray-900">My Collections</h2>
+              <Button variant="outline" onClick={() => setShowCollections(false)} size="sm">
                 Back to Dashboard
               </Button>
             </div>
@@ -385,16 +468,16 @@ export default function DashboardPage() {
                 </CardContent>
               </Card>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
                 {collections.map((collection) => (
                   <Card key={collection.id} className="cursor-pointer hover:shadow-lg transition-shadow">
-                    <CardHeader>
-                      <CardTitle className="text-lg truncate">{collection.title}</CardTitle>
-                      <CardDescription>
+                    <CardHeader className="pb-3">
+                      <CardTitle className="text-base sm:text-lg truncate">{collection.title}</CardTitle>
+                      <CardDescription className="text-sm">
                         {new Date(collection.createdAt).toLocaleDateString()}
                       </CardDescription>
                     </CardHeader>
-                    <CardContent>
+                    <CardContent className="pt-0">
                       <p className="text-sm text-gray-600 mb-4 line-clamp-3">
                         {collection.transcript.slice(0, 3).map((item: any) => item.text).join(' ')}...
                       </p>
@@ -417,18 +500,18 @@ export default function DashboardPage() {
             )}
           </div>
         ) : !showChat ? (
-          <div className="space-y-8">
+          <div className="space-y-6 sm:space-y-8">
             {/* Plan Status Card */}
             {(user.plan === 'pro' || user.plan === 'enterprise') && (
               <Card className="border-green-200 bg-green-50">
-                <CardContent className="flex items-center justify-between p-4">
+                <CardContent className="flex flex-col sm:flex-row items-start sm:items-center justify-between p-4 gap-3 sm:gap-0">
                   <div className="flex items-center space-x-2">
-                    <Crown className="w-5 h-5 text-green-600" />
-                    <span className="font-semibold text-green-800">
+                    <Crown className="w-4 h-4 sm:w-5 sm:h-5 text-green-600" />
+                    <span className="font-semibold text-green-800 text-sm sm:text-base">
                       {user.plan === 'pro' ? 'Pro Plan Active' : 'Enterprise Plan Active'}
                     </span>
                   </div>
-                  <Badge className="bg-green-600 text-white">
+                  <Badge className="bg-green-600 text-white text-xs sm:text-sm">
                     {user.plan === 'enterprise' ? 'Unlimited' : `${user.attemptsRemaining} attempts left`}
                   </Badge>
                 </CardContent>
@@ -577,10 +660,20 @@ export default function DashboardPage() {
                       Video transcript extracted successfully
                     </CardDescription>
                   </div>
-                  <Button onClick={startChat}>
-                    <MessageSquare className="w-4 h-4 mr-2" />
-                    Chat with Transcript
-                  </Button>
+                  <div className="flex space-x-2">
+                    <Button variant="outline" onClick={downloadTranscript}>
+                      <Download className="w-4 h-4 mr-2" />
+                      Download Text
+                    </Button>
+                    <Button variant="outline" onClick={downloadTranscriptJSON}>
+                      <Download className="w-4 h-4 mr-2" />
+                      Download JSON
+                    </Button>
+                    <Button onClick={startChat}>
+                      <MessageSquare className="w-4 h-4 mr-2" />
+                      Chat with Transcript
+                    </Button>
+                  </div>
                 </CardHeader>
                 <CardContent>
                   <ScrollArea className="h-96 w-full border rounded-md p-4">
@@ -687,7 +780,7 @@ export default function DashboardPage() {
                 {/* Chat Input */}
                 <div className="flex space-x-2">
                   <Input
-                    placeholder="Ask a question about the transcript..."
+                    placeholder="Ask a question about the transcript... / ट्रांसक्रिप्ट के बारे में प्रश्न पूछें..."
                     value={chatInput}
                     onChange={(e) => setChatInput(e.target.value)}
                     onKeyPress={(e) => e.key === 'Enter' && sendMessage()}
@@ -700,31 +793,69 @@ export default function DashboardPage() {
                 </div>
 
                 {/* Quick Questions */}
-                <div className="flex flex-wrap gap-2">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setChatInput("Summarize the main points of this video")}
-                    disabled={isChatLoading}
-                  >
-                    Summarize
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setChatInput("What are the key takeaways?")}
-                    disabled={isChatLoading}
-                  >
-                    Key Points
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setChatInput("Analyze the sentiment of this content")}
-                    disabled={isChatLoading}
-                  >
-                    Sentiment
-                  </Button>
+                <div className="space-y-2">
+                  <p className="text-sm font-medium text-gray-700">Quick Questions:</p>
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setChatInput("Summarize the main points of this video")}
+                      disabled={isChatLoading}
+                    >
+                      Summarize
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setChatInput("What are the key takeaways?")}
+                      disabled={isChatLoading}
+                    >
+                      Key Points
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setChatInput("Analyze the sentiment of this content")}
+                      disabled={isChatLoading}
+                    >
+                      Sentiment
+                    </Button>
+                  </div>
+                  <p className="text-sm font-medium text-gray-700">हिंदी प्रश्न:</p>
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setChatInput("इस वीडियो के मुख्य बिंदुओं का सारांश दें")}
+                      disabled={isChatLoading}
+                    >
+                      सारांश
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setChatInput("मुख्य बातें क्या हैं?")}
+                      disabled={isChatLoading}
+                    >
+                      मुख्य बिंदु
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setChatInput("इस सामग्री की भावना का विश्लेषण करें")}
+                      disabled={isChatLoading}
+                    >
+                      भावना विश्लेषण
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setChatInput("क्या सीखा जा सकता है इस वीडियो से?")}
+                      disabled={isChatLoading}
+                    >
+                      सीख
+                    </Button>
+                  </div>
                 </div>
               </CardContent>
             </Card>

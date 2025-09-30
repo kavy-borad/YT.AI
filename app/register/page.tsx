@@ -12,6 +12,7 @@ import { useRouter } from 'next/navigation'
 
 export default function RegisterPage() {
   const [username, setUsername] = useState('')
+  const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
   const [error, setError] = useState('')
@@ -34,6 +35,11 @@ export default function RegisterPage() {
       return
     }
 
+    if (!email || !email.includes('@') || !email.includes('.')) {
+      setError('Please enter a valid email address')
+      return
+    }
+
     if (password.length < 6) {
       setError('Password must be at least 6 characters long')
       return
@@ -48,10 +54,17 @@ export default function RegisterPage() {
       return
     }
 
+    // Check if email already exists
+    if (users.find((u: any) => u.email === email)) {
+      setError('Email already exists')
+      return
+    }
+
     // Create new user with 5 free attempts and free plan
     const newUser = {
       id: Date.now(),
       username,
+      email,
       password,
       attemptsRemaining: 5,
       plan: 'free', // Explicitly set to free plan
@@ -74,25 +87,27 @@ export default function RegisterPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center">
-      <div className="w-full max-w-md">
+    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center p-4 sm:p-6">
+      <div className="w-full max-w-md mx-auto">
         {/* Header */}
-        <div className="text-center mb-8">
-          <Link href="/" className="inline-flex items-center">
-            <Play className="w-8 h-8 text-blue-600 mr-2" />
-            <span className="text-2xl font-bold text-gray-900">YouTube Transcript Analyzer</span>
+        <div className="text-center mb-6 sm:mb-8">
+          <Link href="/" className="inline-flex items-center flex-wrap justify-center">
+            <Play className="w-6 h-6 sm:w-8 sm:h-8 text-blue-600 mr-2" />
+            <span className="text-xl sm:text-2xl font-bold text-gray-900 leading-tight">
+              YouTube Transcript Analyzer
+            </span>
           </Link>
         </div>
 
-        <Card>
-          <CardHeader className="text-center">
-            <CardTitle className="text-2xl">Create your account</CardTitle>
-            <CardDescription>
+        <Card className="shadow-lg">
+          <CardHeader className="text-center px-4 sm:px-6 py-4 sm:py-6">
+            <CardTitle className="text-xl sm:text-2xl">Create your account</CardTitle>
+            <CardDescription className="text-sm sm:text-base">
               Get started with 5 free transcript analyses
             </CardDescription>
           </CardHeader>
-          <CardContent>
-            <form onSubmit={handleRegister} className="space-y-4">
+          <CardContent className="px-4 sm:px-6 pb-4 sm:pb-6">
+            <form onSubmit={handleRegister} className="space-y-3 sm:space-y-4">
               {error && (
                 <Alert variant="destructive">
                   <AlertDescription>{error}</AlertDescription>
@@ -113,6 +128,18 @@ export default function RegisterPage() {
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
                   placeholder="Choose a username"
+                  required
+                />
+              </div>
+              
+              <div className="space-y-2">
+                <Label htmlFor="email">Email Address</Label>
+                <Input
+                  id="email"
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="Enter your email address"
                   required
                 />
               </div>

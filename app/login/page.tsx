@@ -69,35 +69,37 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center">
-      <div className="w-full max-w-md">
+    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center p-4 sm:p-6">
+      <div className="w-full max-w-md mx-auto">
         {/* Header */}
-        <div className="text-center mb-8">
-          <Link href="/" className="inline-flex items-center">
-            <Play className="w-8 h-8 text-blue-600 mr-2" />
-            <span className="text-2xl font-bold text-gray-900">YouTube Transcript Analyzer</span>
+        <div className="text-center mb-6 sm:mb-8">
+          <Link href="/" className="inline-flex items-center flex-wrap justify-center">
+            <Play className="w-6 h-6 sm:w-8 sm:h-8 text-blue-600 mr-2" />
+            <span className="text-xl sm:text-2xl font-bold text-gray-900 leading-tight">
+              YouTube Transcript Analyzer
+            </span>
           </Link>
         </div>
 
-        <Card>
-          <CardHeader className="text-center">
-            <CardTitle className="text-2xl">Welcome back</CardTitle>
-            <CardDescription>
+        <Card className="shadow-lg">
+          <CardHeader className="text-center px-4 sm:px-6 py-4 sm:py-6">
+            <CardTitle className="text-xl sm:text-2xl">Welcome back</CardTitle>
+            <CardDescription className="text-sm sm:text-base">
               Sign in to your account or admin panel
             </CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className="px-4 sm:px-6 pb-4 sm:pb-6">
             <Tabs defaultValue="user" className="w-full">
-              <TabsList className="grid w-full grid-cols-2">
-                <TabsTrigger value="user">User Login</TabsTrigger>
-                <TabsTrigger value="admin">
-                  <Shield className="w-4 h-4 mr-1" />
+              <TabsList className="grid w-full grid-cols-2 h-9 sm:h-10">
+                <TabsTrigger value="user" className="text-xs sm:text-sm">User Login</TabsTrigger>
+                <TabsTrigger value="admin" className="text-xs sm:text-sm">
+                  <Shield className="w-3 h-3 sm:w-4 sm:h-4 mr-1" />
                   Admin
                 </TabsTrigger>
               </TabsList>
               
               <TabsContent value="user">
-                <form onSubmit={handleLogin} className="space-y-4">
+                <form onSubmit={handleLogin} className="space-y-3 sm:space-y-4">
                   {error && (
                     <Alert variant="destructive">
                       <AlertDescription>{error}</AlertDescription>
