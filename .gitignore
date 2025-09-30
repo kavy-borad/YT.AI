@@ -31,3 +31,4 @@ Thumbs.db
 *.bak
 *_old.*
 app/page_old.tsx
+.vercel

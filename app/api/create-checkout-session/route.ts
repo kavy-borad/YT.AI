@@ -1,12 +1,26 @@
 import { NextRequest, NextResponse } from 'next/server'
 import Stripe from 'stripe'
 
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
-  apiVersion: '2024-06-20',
-})
+// Check if Stripe secret key exists
+const stripeSecretKey = process.env.STRIPE_SECRET_KEY
+
+if (!stripeSecretKey) {
+  console.warn('Stripe secret key not found. Payment functionality will be disabled.')
+}
+
+const stripe = stripeSecretKey ? new Stripe(stripeSecretKey, {
+  apiVersion: '2025-07-30.basil',
+}) : null
 
 export async function POST(request: NextRequest) {
   try {
+    // Check if Stripe is configured
+    if (!stripe) {
+      return NextResponse.json({ 
+        error: 'Payment service not configured. Please contact support.' 
+      }, { status: 503 })
+    }
+
     const { plan, userId, userEmail } = await request.json()
 
     if (!plan || !userId) {
