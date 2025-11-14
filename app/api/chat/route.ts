@@ -16,8 +16,49 @@ function generateFallbackResponse(message: string, transcriptText: string) {
   // Greeting responses
   if (lowerMessage.includes('hello') || lowerMessage.includes('hi') || lowerMessage.includes('नमस्ते') || lowerMessage.includes('हैलो')) {
     return isHindi
-      ? `🙏 नमस्ते! मैं आपकी इस YouTube transcript को समझने में मदद कर सकता हूं। आप मुझसे वीडियो के बारे में कोई भी सवाल पूछ सकते हैं।\n\n📝 कुछ सुझाव:\n• "इस वीडियो का सारांश दें"\n• "मुख्य बातें क्या हैं?"\n• "यह व्यक्ति कौन है?"`
-      : `👋 Hello! I'm here to help you understand this YouTube transcript. Feel free to ask me anything about the video content.\n\n📝 Some suggestions:\n• "Summarize this video"\n• "What are the key points?"\n• "Who is the speaker?"`
+      ? `🙏 नमस्ते! मैं आपकी इस YouTube transcript को समझने में मदद कर सकता हूं। आप मुझसे वीडियो के बारे में कोई भी सवाल पूछ सकते हैं।\n\n📝 कुछ सुझाव:\n• "इस वीडियो का सारांश दें"\n• "मुख्य बातें क्या हैं?"\n• "step by step बताओ"\n• "points में समझाओ"\n• "instructions दो"`
+      : `👋 Hello! I'm here to help you understand this YouTube transcript. Feel free to ask me anything about the video content.\n\n📝 Some suggestions:\n• "Summarize this video"\n• "What are the key points?"\n• "Explain step by step"\n• "Give me points"\n• "Show instructions"`
+  }
+  
+  // Step-by-step / Instructions / Guide requests
+  if (lowerMessage.includes('step') || lowerMessage.includes('instruction') || lowerMessage.includes('guide') || 
+      lowerMessage.includes('how to') || lowerMessage.includes('कैसे') || lowerMessage.includes('तरीका') || 
+      lowerMessage.includes('स्टेप') || lowerMessage.includes('निर्देश') || lowerMessage.includes('गाइड')) {
+    
+    const instructionLines = allLines.filter(line => 
+      line.toLowerCase().includes('first') || line.toLowerCase().includes('second') || 
+      line.toLowerCase().includes('third') || line.toLowerCase().includes('next') ||
+      line.toLowerCase().includes('then') || line.toLowerCase().includes('now') ||
+      line.toLowerCase().includes('पहले') || line.toLowerCase().includes('फिर') ||
+      line.toLowerCase().includes('अब') || line.toLowerCase().includes('बाद') ||
+      line.toLowerCase().includes('go to') || line.toLowerCase().includes('open') ||
+      line.toLowerCase().includes('click') || line.toLowerCase().includes('select') ||
+      line.includes('1.') || line.includes('2.') || line.includes('3.') ||
+      line.length > 50
+    ).slice(0, 8)
+    
+    if (instructionLines.length > 0) {
+      const numberedSteps = instructionLines.map((line, index) => `📌 Step ${index + 1}: ${line}`)
+      return isHindi
+        ? `📋 Step-by-Step निर्देश:\n\n${numberedSteps.join('\n\n')}\n\n✅ इन steps को follow करें। क्या किसी specific step के बारे में और जानकारी चाहिए?`
+        : `📋 Step-by-Step Instructions:\n\n${numberedSteps.join('\n\n')}\n\n✅ Follow these steps carefully. Need more details about any specific step?`
+    }
+  }
+  
+  // Point-based / List requests
+  if (lowerMessage.includes('points') || lowerMessage.includes('list') || lowerMessage.includes('बिंदु') || 
+      lowerMessage.includes('सूची') || lowerMessage.includes('explain in points') || 
+      lowerMessage.includes('point by point') || lowerMessage.includes('बताओ')) {
+    
+    const meaningfulLines = allLines.filter(line => line.length > 40).slice(0, 6)
+    const bulletPoints = meaningfulLines.map((line, index) => {
+      const emoji = ['🔹', '🔸', '💡', '⭐', '📌', '✨'][index % 6]
+      return `${emoji} ${line}`
+    })
+    
+    return isHindi
+      ? `📝 मुख्य बिंदु (Point-by-Point):\n\n${bulletPoints.join('\n\n')}\n\n🎯 क्या इनमें से किसी point को detail में समझना है?`
+      : `📝 Key Points (Point-by-Point):\n\n${bulletPoints.join('\n\n')}\n\n🎯 Would you like detailed explanation of any point?`
   }
   
   // Summary requests
@@ -130,8 +171,8 @@ function generateFallbackResponse(message: string, transcriptText: string) {
   }
   
   return isHindi
-    ? `🤖 मैं आपके सवाल "${message}" का analysis कर रहा हूं।\n\n📋 Video की मुख्य content:\n\n${contextLines.join('\n\n')}\n\n${transcriptThemes.length > 0 ? `🎯 Video के main topics: ${transcriptThemes.join(', ')}\n\n` : ''} 💡 आप कुछ इस तरह पूछ सकते हैं:\n• "मुख्य बातें बताओ"\n• "यह किस बारे में है?"\n• "speaker कौन है?"\n• "समस्या क्या है?"`
-    : `🤖 Analyzing your question "${message}" based on the transcript.\n\n📋 Main video content:\n\n${contextLines.join('\n\n')}\n\n${transcriptThemes.length > 0 ? `🎯 Main topics in video: ${transcriptThemes.join(', ')}\n\n` : ''} 💡 You might want to try asking:\n• "What are the main points?"\n• "What is this about?"\n• "Who is the speaker?"\n• "What's the problem?"`
+    ? `🤖 मैं आपके सवाल "${message}" का analysis कर रहा हूं।\n\n📋 Video की मुख्य content:\n\n${contextLines.join('\n\n')}\n\n${transcriptThemes.length > 0 ? `🎯 Video के main topics: ${transcriptThemes.join(', ')}\n\n` : ''} 💡 आप कुछ इस तरह पूछ सकते हैं:\n• "मुख्य बातें बताओ"\n• "step by step समझाओ"\n• "points में बताओ"\n• "instructions दो"\n• "यह किस बारे में है?"`
+    : `🤖 Analyzing your question "${message}" based on the transcript.\n\n📋 Main video content:\n\n${contextLines.join('\n\n')}\n\n${transcriptThemes.length > 0 ? `🎯 Main topics in video: ${transcriptThemes.join(', ')}\n\n` : ''} 💡 You might want to try asking:\n• "What are the main points?"\n• "Explain step by step"\n• "Give me instructions"\n• "List the key points"\n• "What is this about?"`
 }
 
 export async function POST(request: NextRequest) {
@@ -180,11 +221,13 @@ Instructions:
 2. User के question का direct answer दें
 3. Specific lines या quotes include करें
 4. अगर exact answer नहीं मिला तो related content बताएं
+5.If the user asks about a specific topic, search that topic within the transcript
+and provide only that portion’s explanation with timestamps and quotes.
 
 Answer:`
 
         const model = genAI.getGenerativeModel({ 
-          model: 'gemini-1.5-flash-latest',
+          model: 'gemini-1.5-pro',
           generationConfig: {
             temperature: 0.3,
             maxOutputTokens: 800,

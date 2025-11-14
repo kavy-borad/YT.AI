@@ -35,7 +35,7 @@ export async function POST(request: NextRequest) {
         product: process.env.STRIPE_PRO_PRODUCT_ID,
         unit_amount: 9900, // ₹99.00 in paise
         recurring: {
-          interval: 'month',
+          interval: 'month' as const,
         },
       }
     } else if (plan === 'enterprise') {
@@ -44,7 +44,7 @@ export async function POST(request: NextRequest) {
         product: process.env.STRIPE_ENTERPRISE_PRODUCT_ID,
         unit_amount: 99900, // ₹999.00 in paise
         recurring: {
-          interval: 'month',
+          interval: 'month' as const,
         },
       }
     } else {

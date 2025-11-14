@@ -108,9 +108,9 @@ export default function LandingPage() {
       name: "Free",
       price: "₹0",
       period: "/month",
-      attempts: "5 daily attempts",
+      attempts: "10 daily attempts",
       features: [
-        "5 daily transcript extractions",
+        "10 daily transcript extractions",
         "Basic AI analysis",
         "Chat interface",
         "Standard support"
@@ -262,29 +262,30 @@ export default function LandingPage() {
       </section>
 
       {/* Pricing Section */}
-      <section id="pricing-section" className="py-20 bg-gray-50">
+      <section id="pricing-section" className="py-12 sm:py-16 lg:py-20 bg-gray-50">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center mb-16">
-            <h3 className="text-3xl font-bold text-gray-900 mb-4">
+          <div className="text-center mb-8 sm:mb-12 lg:mb-16">
+            <h3 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-gray-900 mb-2 sm:mb-4">
               Choose your plan
             </h3>
-            <p className="text-lg text-gray-600">
+            <p className="text-base sm:text-lg text-gray-600 px-4 sm:px-0">
               Start free and upgrade as you grow. All prices in Indian Rupees (₹)
             </p>
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6 lg:gap-8 max-w-6xl mx-auto">
             {pricingTiers.map((tier, index) => (
-              <PricingCard
-                key={index}
-                name={tier.name}
-                price={tier.price}
-                period={tier.period}
-                attempts={tier.attempts}
-                features={tier.features}
-                popular={tier.popular}
-                plan={tier.plan}
-                user={user}
-              />
+              <div key={index} className="w-full">
+                <PricingCard
+                  name={tier.name}
+                  price={tier.price}
+                  period={tier.period}
+                  attempts={tier.attempts}
+                  features={tier.features}
+                  popular={tier.popular}
+                  plan={tier.plan}
+                  user={user}
+                />
+              </div>
             ))}
           </div>
         </div>

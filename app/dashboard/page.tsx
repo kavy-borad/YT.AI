@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Textarea } from "@/components/ui/textarea"
 import { ScrollArea } from "@/components/ui/scroll-area"
-import { Play, LogOut, User, Send, MessageSquare, Youtube, Loader2, Crown, Download } from 'lucide-react'
+import { Play, LogOut, User, Send, MessageSquare, Youtube, Loader2, Crown, Download, Trash2 } from 'lucide-react'
 import Link from "next/link"
 import { useRouter } from 'next/navigation'
 
@@ -84,7 +84,7 @@ export default function DashboardPage() {
     
     if (lastUsedDate !== today && userData.plan === 'free') {
       // Reset attempts for new day (free users only)
-      userData.attemptsRemaining = 5
+      userData.attemptsRemaining = 10
       userData.lastUsedDate = today
       localStorage.setItem('currentUser', JSON.stringify(userData))
       
@@ -214,6 +214,21 @@ export default function DashboardPage() {
       )
       setCollections(updatedCollections)
       localStorage.setItem(`collections_${user.id}`, JSON.stringify(updatedCollections))
+    }
+  }
+
+  const deleteCollection = (collectionId: string, collectionTitle: string) => {
+    if (confirm(`Are you sure you want to delete "${collectionTitle}"? This action cannot be undone.`)) {
+      const updatedCollections = collections.filter(col => col.id !== collectionId)
+      setCollections(updatedCollections)
+      localStorage.setItem(`collections_${user.id}`, JSON.stringify(updatedCollections))
+      
+      // If current selected collection is deleted, reset
+      if (selectedCollection && selectedCollection.id === collectionId) {
+        setSelectedCollection(null)
+        setShowChat(false)
+        setMessages([])
+      }
     }
   }
 
@@ -387,7 +402,7 @@ export default function DashboardPage() {
   const getAttemptsDisplay = () => {
     if (user.plan === 'enterprise') return 'Unlimited'
     if (user.plan === 'pro') return `${user.attemptsRemaining}/100`
-    return `${user.attemptsRemaining}/5 daily`
+    return `${user.attemptsRemaining}/10 daily`
   }
 
   if (!user) {
@@ -481,7 +496,7 @@ export default function DashboardPage() {
                       <p className="text-sm text-gray-600 mb-4 line-clamp-3">
                         {collection.transcript.slice(0, 3).map((item: any) => item.text).join(' ')}...
                       </p>
-                      <div className="flex space-x-2">
+                      <div className="flex flex-wrap gap-2">
                         <Button size="sm" onClick={() => loadCollection(collection)}>
                           Open Chat
                         </Button>
@@ -491,6 +506,17 @@ export default function DashboardPage() {
                           setShowChat(false)
                         }}>
                           View Transcript
+                        </Button>
+                        <Button 
+                          size="sm" 
+                          variant="destructive" 
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            deleteCollection(collection.id, collection.title)
+                          }}
+                          className="ml-auto"
+                        >
+                          <Trash2 className="w-4 h-4" />
                         </Button>
                       </div>
                     </CardContent>
@@ -602,7 +628,7 @@ export default function DashboardPage() {
                       >
                         Upgrade to Pro (₹99/month)
                       </Button> 
-                      for 100 daily attempts, or wait until tomorrow for 5 new attempts.
+                      for 100 daily attempts, or wait until tomorrow for 10 new attempts.
                     </AlertDescription>
                   </Alert>
                 )}
@@ -625,7 +651,7 @@ export default function DashboardPage() {
                       ) : user.plan === 'pro' ? (
                         <span>Attempts used: <strong>{100 - user.attemptsRemaining}/100</strong></span>
                       ) : (
-                        <span>Attempts used today: <strong>{5 - user.attemptsRemaining}/5</strong></span>
+                        <span>Attempts used today: <strong>{10 - user.attemptsRemaining}/10</strong></span>
                       )}
                     </p>
                     {user.plan === 'free' && (
@@ -641,7 +667,7 @@ export default function DashboardPage() {
                         style={{ 
                           width: user.plan === 'pro' 
                             ? `${((100 - user.attemptsRemaining) / 100) * 100}%`
-                            : `${((5 - user.attemptsRemaining) / 5) * 100}%`
+                            : `${((10 - user.attemptsRemaining) / 10) * 100}%`
                         }}
                       ></div>
                     </div>

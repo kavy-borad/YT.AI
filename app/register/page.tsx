@@ -6,26 +6,40 @@ import { Input } from "@/components/ui/input"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Label } from "@/components/ui/label"
 import { Alert, AlertDescription } from "@/components/ui/alert"
-import { Play } from 'lucide-react'
+import { Play, Eye, EyeOff } from 'lucide-react'
 import Link from "next/link"
 import { useRouter } from 'next/navigation'
+import { validatePassword, getPasswordStrengthColor, getPasswordStrengthLabel, passwordsMatch } from '@/lib/password-validator'
 
 export default function RegisterPage() {
   const [username, setUsername] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
+  const [passwordTouched, setPasswordTouched] = useState(false)
   const router = useRouter()
+
+  // Get password validation results
+  const passwordValidation = validatePassword(password)
+  const doPasswordsMatch = passwordsMatch(password, confirmPassword)
 
   const handleRegister = (e: React.FormEvent) => {
     e.preventDefault()
     setError('')
     setSuccess('')
 
-    // Basic validation
-    if (password !== confirmPassword) {
+    // Validate password using utility
+    if (!passwordValidation.isValid) {
+      setError(passwordValidation.errors[0])
+      return
+    }
+
+    // Check if passwords match
+    if (!doPasswordsMatch) {
       setError('Passwords do not match')
       return
     }
@@ -37,11 +51,6 @@ export default function RegisterPage() {
 
     if (!email || !email.includes('@') || !email.includes('.')) {
       setError('Please enter a valid email address')
-      return
-    }
-
-    if (password.length < 6) {
-      setError('Password must be at least 6 characters long')
       return
     }
 
@@ -60,13 +69,13 @@ export default function RegisterPage() {
       return
     }
 
-    // Create new user with 5 free attempts and free plan
+    // Create new user with 10 free attempts and free plan
     const newUser = {
       id: Date.now(),
       username,
       email,
       password,
-      attemptsRemaining: 5,
+      attemptsRemaining: 10,
       plan: 'free', // Explicitly set to free plan
       createdAt: new Date().toISOString(),
       lastUsedDate: new Date().toDateString()
@@ -103,7 +112,7 @@ export default function RegisterPage() {
           <CardHeader className="text-center px-4 sm:px-6 py-4 sm:py-6">
             <CardTitle className="text-xl sm:text-2xl">Create your account</CardTitle>
             <CardDescription className="text-sm sm:text-base">
-              Get started with 5 free transcript analyses
+              Get started with 10 free daily transcript analyses
             </CardDescription>
           </CardHeader>
           <CardContent className="px-4 sm:px-6 pb-4 sm:pb-6">
@@ -146,26 +155,86 @@ export default function RegisterPage() {
               
               <div className="space-y-2">
                 <Label htmlFor="password">Password</Label>
-                <Input
-                  id="password"
-                  type="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Create a password"
-                  required
-                />
+                <div className="relative">
+                  <Input
+                    id="password"
+                    type={showPassword ? "text" : "password"}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    onBlur={() => setPasswordTouched(true)}
+                    placeholder="Create a password"
+                    required
+                    className={passwordTouched && !passwordValidation.isValid ? 'border-red-500' : ''}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700"
+                  >
+                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+                
+                {/* Password strength indicator */}
+                {password && (
+                  <div className="mt-2">
+                    <div className="flex items-center justify-between mb-1">
+                      <span className="text-xs text-gray-600">Password Strength:</span>
+                      <span className={`text-xs font-medium ${getPasswordStrengthColor(passwordValidation.strength)}`}>
+                        {getPasswordStrengthLabel(passwordValidation.strength)}
+                      </span>
+                    </div>
+                    <div className="w-full bg-gray-200 rounded-full h-1.5">
+                      <div 
+                        className={`h-1.5 rounded-full transition-all duration-300 ${
+                          passwordValidation.strength === 'weak' ? 'w-1/3 bg-red-500' :
+                          passwordValidation.strength === 'medium' ? 'w-2/3 bg-yellow-500' :
+                          'w-full bg-green-500'
+                        }`}
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {/* Password requirements */}
+                {passwordTouched && !passwordValidation.isValid && (
+                  <div className="mt-2 space-y-1">
+                    <p className="text-xs font-medium text-gray-700">Password must contain:</p>
+                    <ul className="text-xs space-y-0.5 ml-4">
+                      {passwordValidation.errors.map((error, index) => (
+                        <li key={index} className="text-red-600">• {error}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
               </div>
               
               <div className="space-y-2">
                 <Label htmlFor="confirmPassword">Confirm Password</Label>
-                <Input
-                  id="confirmPassword"
-                  type="password"
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  placeholder="Confirm your password"
-                  required
-                />
+                <div className="relative">
+                  <Input
+                    id="confirmPassword"
+                    type={showConfirmPassword ? "text" : "password"}
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    placeholder="Confirm your password"
+                    required
+                    className={confirmPassword && !doPasswordsMatch ? 'border-red-500' : ''}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700"
+                  >
+                    {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+                {confirmPassword && !doPasswordsMatch && (
+                  <p className="text-xs text-red-600">Passwords do not match</p>
+                )}
+                {confirmPassword && doPasswordsMatch && (
+                  <p className="text-xs text-green-600">✓ Passwords match</p>
+                )}
               </div>
               
               <Button type="submit" className="w-full">
