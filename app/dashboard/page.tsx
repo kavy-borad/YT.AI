@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Textarea } from "@/components/ui/textarea"
 import { ScrollArea } from "@/components/ui/scroll-area"
-import { Play, LogOut, User, Send, MessageSquare, Youtube, Loader2, Crown, Download, Trash2 } from 'lucide-react'
+import { Play, LogOut, User, Send, MessageSquare, Youtube, Loader2, Crown, Download, Trash2, Languages } from 'lucide-react'
 import Link from "next/link"
 import { useRouter } from 'next/navigation'
 
@@ -23,6 +23,7 @@ interface TranscriptItem {
   text: string
   start?: number
   duration?: number
+  translatedText?: string
 }
 
 export default function DashboardPage() {
@@ -39,6 +40,9 @@ export default function DashboardPage() {
   const [collections, setCollections] = useState<any[]>([])
   const [showCollections, setShowCollections] = useState(false)
   const [selectedCollection, setSelectedCollection] = useState<any>(null)
+  const [showTranslation, setShowTranslation] = useState(false)
+  const [isTranslating, setIsTranslating] = useState(false)
+  const [translationLanguage, setTranslationLanguage] = useState<'en' | 'hi'>('en')
 
   useEffect(() => {
     // Check if user is logged in
@@ -289,6 +293,72 @@ export default function DashboardPage() {
     link.click()
     document.body.removeChild(link)
     URL.revokeObjectURL(url)
+  }
+
+  const translateTranscript = async (targetLang: 'en' | 'hi') => {
+    if (!transcript || isTranslating) return
+    
+    setIsTranslating(true)
+    setError('')
+    setTranslationLanguage(targetLang)
+
+    try {
+      const translatedTranscript = [...transcript]
+      
+      // Translate items one by one
+      for (let i = 0; i < transcript.length; i++) {
+        const item = transcript[i]
+        
+        try {
+          const response = await fetch('/api/translate', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+              text: item.text,
+              targetLanguage: targetLang
+            }),
+          })
+
+          if (response.ok) {
+            const data = await response.json()
+            translatedTranscript[i] = {
+              ...item,
+              translatedText: data.translatedText || item.text
+            }
+          } else {
+            translatedTranscript[i] = {
+              ...item,
+              translatedText: item.text
+            }
+          }
+        } catch (err) {
+          console.error(`Translation error for item ${i}:`, err)
+          translatedTranscript[i] = {
+            ...item,
+            translatedText: item.text
+          }
+        }
+        
+        // Update UI every 3 items for progress feedback
+        if (i % 3 === 0 || i === transcript.length - 1) {
+          setTranscript([...translatedTranscript])
+        }
+        
+        // Small delay to avoid rate limiting
+        if (i < transcript.length - 1) {
+          await new Promise(resolve => setTimeout(resolve, 300))
+        }
+      }
+      
+      setShowTranslation(true)
+    } catch (error) {
+      console.error('Translation error:', error)
+      setError('Translation failed. Please try again.')
+    } finally {
+      setIsTranslating(false)
+    }
   }
 
   const startChat = () => {
@@ -686,7 +756,71 @@ export default function DashboardPage() {
                       Video transcript extracted successfully
                     </CardDescription>
                   </div>
-                  <div className="flex space-x-2">
+                  <div className="flex flex-wrap gap-2">
+                    <Button 
+                      variant="outline" 
+                      onClick={() => setShowTranslation(!showTranslation)}
+                      disabled={isTranslating || !transcript[0]?.translatedText}
+                    >
+                      <Languages className="w-4 h-4 mr-2" />
+                      {showTranslation ? 'Show Original' : 'Show Translation'}
+                    </Button>
+                    {!transcript[0]?.translatedText ? (
+                      <>
+                        <Button 
+                          variant="outline" 
+                          onClick={() => translateTranscript('en')}
+                          disabled={isTranslating}
+                          className="bg-blue-50"
+                        >
+                          {isTranslating && translationLanguage === 'en' ? (
+                            <>
+                              <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                              Translating to English...
+                            </>
+                          ) : (
+                            <>
+                              <Languages className="w-4 h-4 mr-2" />
+                              Translate to English
+                            </>
+                          )}
+                        </Button>
+                        <Button 
+                          variant="outline" 
+                          onClick={() => translateTranscript('hi')}
+                          disabled={isTranslating}
+                          className="bg-orange-50"
+                        >
+                          {isTranslating && translationLanguage === 'hi' ? (
+                            <>
+                              <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                              हिंदी में अनुवाद...
+                            </>
+                          ) : (
+                            <>
+                              <Languages className="w-4 h-4 mr-2" />
+                              हिंदी में अनुवाद करें
+                            </>
+                          )}
+                        </Button>
+                      </>
+                    ) : (
+                      <Button 
+                        variant="outline" 
+                        onClick={() => {
+                          setTranscript(transcript.map(item => ({ 
+                            text: item.text, 
+                            start: item.start, 
+                            duration: item.duration 
+                          })))
+                          setShowTranslation(false)
+                        }}
+                        className="bg-red-50"
+                      >
+                        <Trash2 className="w-4 h-4 mr-2" />
+                        Clear Translation
+                      </Button>
+                    )}
                     <Button variant="outline" onClick={downloadTranscript}>
                       <Download className="w-4 h-4 mr-2" />
                       Download Text
@@ -702,16 +836,30 @@ export default function DashboardPage() {
                   </div>
                 </CardHeader>
                 <CardContent>
-                  <ScrollArea className="h-96 w-full border rounded-md p-4">
-                    <div className="space-y-2">
+                  <ScrollArea className="h-96 w-full border rounded-md p-4 bg-gray-50">
+                    <div className="space-y-3 font-sans leading-relaxed">
                       {transcript.map((item, index) => (
-                        <div key={index} className="text-sm">
-                          {item.start && (
-                            <span className="text-blue-600 font-mono text-xs mr-2">
-                              [{Math.floor(item.start / 60)}:{(item.start % 60).toFixed(0).padStart(2, '0')}]
-                            </span>
-                          )}
-                          <span>{item.text}</span>
+                        <div 
+                          key={index} 
+                          className="group hover:bg-blue-50 p-2 rounded transition-colors duration-150"
+                        >
+                          <div className="flex items-start gap-3">
+                            {item.start !== undefined && (
+                              <span className="text-blue-600 font-mono text-xs font-semibold mt-0.5 min-w-[50px] shrink-0">
+                                [{Math.floor(item.start / 60)}:{String(Math.floor(item.start % 60)).padStart(2, '0')}]
+                              </span>
+                            )}
+                            <div className="flex-1 space-y-1">
+                              <p className="text-sm text-gray-800 leading-relaxed">
+                                {showTranslation && item.translatedText ? item.translatedText : item.text}
+                              </p>
+                              {showTranslation && item.translatedText && (
+                                <p className="text-xs text-gray-500 italic border-l-2 border-gray-300 pl-2">
+                                  Original: {item.text}
+                                </p>
+                              )}
+                            </div>
+                          </div>
                         </div>
                       ))}
                     </div>
@@ -736,20 +884,29 @@ export default function DashboardPage() {
                 </Button>
               </CardHeader>
               <CardContent>
-                <ScrollArea className="h-96">
-                  <div className="space-y-2 text-xs">
+                <ScrollArea className="h-96 bg-gray-50 rounded-md p-3">
+                  <div className="space-y-2">
                     {transcript?.slice(0, 20).map((item, index) => (
-                      <div key={index}>
-                        {item.start && (
-                          <span className="text-blue-600 font-mono mr-1">
-                            [{Math.floor(item.start / 60)}:{(item.start % 60).toFixed(0).padStart(2, '0')}]
-                          </span>
-                        )}
-                        <span>{item.text}</span>
+                      <div 
+                        key={index} 
+                        className="hover:bg-blue-50 p-2 rounded transition-colors"
+                      >
+                        <div className="flex items-start gap-2">
+                          {item.start !== undefined && (
+                            <span className="text-blue-600 font-mono text-xs font-semibold min-w-[45px] shrink-0">
+                              [{Math.floor(item.start / 60)}:{String(Math.floor(item.start % 60)).padStart(2, '0')}]
+                            </span>
+                          )}
+                          <p className="text-xs text-gray-800 leading-relaxed">
+                            {item.text}
+                          </p>
+                        </div>
                       </div>
                     ))}
                     {transcript && transcript.length > 20 && (
-                      <p className="text-gray-500 italic">... and more</p>
+                      <p className="text-gray-500 italic text-xs text-center mt-3">
+                        ... and {transcript.length - 20} more lines
+                      </p>
                     )}
                   </div>
                 </ScrollArea>
